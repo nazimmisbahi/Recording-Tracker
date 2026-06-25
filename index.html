@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>تفسیر نعیمی ریکارڈنگ ٹریکر</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0f0f14; min-height: 100vh; }
+    button:hover { opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const RECORDING_DAYS = [0, 1, 4, 5, 6];
+    const DAY_NAMES = ["اتوار","سوموار","منگل","بدھ","جمعرات","جمعہ","ہفتہ"];
+    const MONTH_NAMES = ["جنوری","فروری","مارچ","اپریل","مئی","جون","جولائی","اگست","ستمبر","اکتوبر","نومبر","دسمبر"];
+
+    function dateKey(date) {
+      return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    }
+    function isRecordingDay(date) {
+      return RECORDING_DAYS.includes(date.getDay());
+    }
+
+    function App() {
+      const today = new Date();
+      const [currentMonth, setCurrentMonth] = React.useState(today.getMonth());
+      const [currentYear, setCurrentYear] = React.useState(today.getFullYear());
+      const [completed, setCompleted] = React.useState(() => {
+        try { return JSON.parse(localStorage.getItem("vc-completed") || "{}"); }
+        catch { return {}; }
+      });
+
+      React.useEffect(() => {
+        try { localStorage.setItem("vc-completed", JSON.stringify(completed)); } catch {}
+      }, [completed]);
+
+      function toggleDay(date) {
+        if (!isRecordingDay(date)) return;
+        const key = dateKey(date);
+        setCompleted(prev => ({ ...prev, [key]: !prev[key] }));
+      }
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDay; i++) cells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+      let totalRequired = 0, totalDone = 0;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(currentYear, currentMonth, d);
+        if (isRecordingDay(dt)) {
+          totalRequired++;
+          if (completed[dateKey(dt)]) totalDone++;
+        }
+      }
+
+      const startOfWeek = new Date(today);
+      startOfWeek.setDate(today.getDate() - today.getDay());
+      let weekRequired = 0, weekDone = 0;
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(startOfWeek);
+        dt.setDate(startOfWeek.getDate() + i);
+        if (isRecordingDay(dt)) {
+          weekRequired++;
+          if (completed[dateKey(dt)]) weekDone++;
+        }
+      }
+
+      const todayKey = dateKey(today);
+      const todayIsRec = isRecordingDay(today);
+      const todayDone = !!completed[todayKey];
+
+      return (
+        <div style={{minHeight:"100vh",background:"#0f0f14",color:"#e8e4f0",fontFamily:"'Noto Nastaliq Urdu',serif",direction:"rtl",padding:"24px 16px"}}>
+          <div style={{textAlign:"center",marginBottom:28}}>
+            <div style={{display:"inline-flex",alignItems:"center",gap:10,background:"#1c1c28",borderRadius:16,padding:"10px 22px",marginBottom:8}}>
+              <span style={{fontSize:28}}>🎬</span>
+              <span style={{fontSize:22,fontWeight:700,color:"#c084fc"}}>تفسیر نعیمی ریکارڈنگ ٹریکر</span>
+            </div>
+            <p style={{color:"#7c6fa0",fontSize:14}}>پیر، جمعرات، جمعہ، ہفتہ، اتوار — ریکارڈنگ کے دن</p>
+          </div>
+
+          <div style={{background:todayIsRec?(todayDone?"linear-gradient(135deg,#14532d,#166534)":"linear-gradient(135deg,#2d1b69,#3b1f8a)"):"#1c1c28",borderRadius:16,padding:"18px 20px",marginBottom:20,border:`2px solid ${todayIsRec?(todayDone?"#22c55e":"#7c3aed"):"#2a2a3a"}`}}>
+            <div style={{fontSize:13,color:"#9ca3af",marginBottom:4}}>آج — {DAY_NAMES[today.getDay()]} {today.getDate()} {MONTH_NAMES[today.getMonth()]}</div>
+            {todayIsRec ? (
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                <span style={{fontSize:18,fontWeight:600}}>{todayDone?"✅ ریکارڈنگ مکمل!":"📹 آج ریکارڈنگ باقی ہے"}</span>
+                <button onClick={()=>toggleDay(today)} style={{background:todayDone?"#dc2626":"#7c3aed",color:"#fff",border:"none",borderRadius:10,padding:"8px 16px",cursor:"pointer",fontSize:14,fontFamily:"inherit"}}>
+                  {todayDone?"واپس کریں":"مکمل کریں ✓"}
+                </button>
+              </div>
+            ) : (
+              <span style={{fontSize:17,color:"#6b7280"}}>🏖️ آج چھٹی ہے</span>
+            )}
+          </div>
+
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:20}}>
+            {[{label:"اس ہفتے",done:weekDone,total:weekRequired},{label:"اس مہینے",done:totalDone,total:totalRequired}].map(({label,done,total})=>{
+              const pct = total>0?Math.round((done/total)*100):0;
+              return (
+                <div key={label} style={{background:"#1c1c28",borderRadius:14,padding:"14px 16px",border:"1px solid #2a2a3a"}}>
+                  <div style={{fontSize:13,color:"#7c6fa0",marginBottom:6}}>{label}</div>
+                  <div style={{fontSize:22,fontWeight:700,color:"#c084fc"}}>{done}/{total}</div>
+                  <div style={{height:6,background:"#2a2a3a",borderRadius:4,marginTop:8}}>
+                    <div style={{width:`${pct}%`,height:"100%",background:pct===100?"#22c55e":"#7c3aed",borderRadius:4,transition:"width 0.4s"}}/>
+                  </div>
+                  <div style={{fontSize:12,color:"#6b7280",marginTop:4}}>{pct}%</div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{background:"#1c1c28",borderRadius:16,padding:"16px",border:"1px solid #2a2a3a"}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
+              <button onClick={()=>{if(currentMonth===0){setCurrentMonth(11);setCurrentYear(y=>y-1);}else setCurrentMonth(m=>m-1);}} style={{background:"#2a2a3a",border:"none",color:"#c084fc",borderRadius:8,padding:"6px 12px",cursor:"pointer",fontSize:18}}>‹</button>
+              <span style={{fontWeight:700,fontSize:17}}>{MONTH_NAMES[currentMonth]} {currentYear}</span>
+              <button onClick={()=>{if(currentMonth===11){setCurrentMonth(0);setCurrentYear(y=>y+1);}else setCurrentMonth(m=>m+1);}} style={{background:"#2a2a3a",border:"none",color:"#c084fc",borderRadius:8,padding:"6px 12px",cursor:"pointer",fontSize:18}}>›</button>
+            </div>
+
+            <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:6,textAlign:"center"}}>
+              {DAY_NAMES.map((d,i)=>(
+                <div key={d} style={{fontSize:11,color:RECORDING_DAYS.includes(i)?"#c084fc":"#4b5563",paddingBottom:4,fontWeight:RECORDING_DAYS.includes(i)?700:400}}>{d.slice(0,3)}</div>
+              ))}
+            </div>
+
+            <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}}>
+              {cells.map((d,i)=>{
+                if(!d) return <div key={`e-${i}`}/>;
+                const dt = new Date(currentYear,currentMonth,d);
+                const isRec = isRecordingDay(dt);
+                const key = dateKey(dt);
+                const done = !!completed[key];
+                const isToday = dateKey(dt)===todayKey;
+                const isFuture = dt>today;
+                return (
+                  <button key={key} onClick={()=>!isFuture&&toggleDay(dt)} style={{aspectRatio:"1",borderRadius:10,border:isToday?"2px solid #c084fc":"2px solid transparent",background:!isRec?"#111118":done?"#166534":isFuture?"#1e1e2e":"#2d1b69",color:!isRec?"#374151":done?"#86efac":isFuture?"#4b5563":"#ddd6fe",cursor:isRec&&!isFuture?"pointer":"default",fontSize:13,fontWeight:isToday?700:500,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column",gap:1,fontFamily:"monospace"}}>
+                    {d}
+                    {isRec&&!isFuture&&<span style={{fontSize:9}}>{done?"✓":"○"}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{display:"flex",gap:16,marginTop:14,flexWrap:"wrap",justifyContent:"center"}}>
+              {[{color:"#166534",label:"مکمل"},{color:"#2d1b69",label:"باقی"},{color:"#111118",label:"چھٹی"}].map(({color,label})=>(
+                <div key={label} style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"#9ca3af"}}>
+                  <div style={{width:12,height:12,background:color,borderRadius:3}}/>
+                  {label}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+  </script>
+</body>
+</html>
